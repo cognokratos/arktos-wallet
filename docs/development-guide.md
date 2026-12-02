@@ -17,7 +17,7 @@ Project dependencies are managed by `cargo` and will be downloaded automatically
 
 1. Clone the repository:
 ```bash
-git clone <repository-url>
+git clone https://github.com/cognokratos/arktos-wallet.git
 cd arktos-wallet
 ```
 

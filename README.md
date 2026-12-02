@@ -1,5 +1,8 @@
 # Άρκτος Wallet
 
+[![CI](https://github.com/cognokratos/arktos-wallet/actions/workflows/ci.yml/badge.svg)](https://github.com/cognokratos/arktos-wallet/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
 A **secure, self-hosted wallet capability service for AI agents**: an open-source, educational blueprint that lets agents create HD wallets and obtain Bitcoin and Ethereum addresses through MCP. The MCP surface never returns a recovery phrase, a seed or a private key, so the model never holds one.
 
 > **Give agents capabilities, never secrets.**
@@ -67,7 +70,7 @@ The Arktos track covers key hierarchies, versioned envelopes, secret lifetimes, 
 
 ### Development Setup
 ```bash
-git clone <repository-url>
+git clone https://github.com/cognokratos/arktos-wallet.git
 cd arktos-wallet
 cargo build
 cargo test
