@@ -7,6 +7,11 @@ evidence that behavior did not change. Tracked by
 
 - **Baseline:** `main` at `3dfdf4f`. `cargo audit` 0.22.2 and `cargo deny`
   0.20.2 (the CI-pinned versions) against advisory-db `4ef2df8` (2026-11-13).
+- **Recheck:** 2026-12-02, same tool versions, advisory-db `8b46c1ad6`
+  (2026-12-01). `main` then reported 13 vulnerabilities. This branch was clean
+  except for `url` 2.5.7 (RUSTSEC-2026-0592, published 2026-11-20, after the
+  earlier CI run). That bump is included here. Two further `zip` advisories
+  (RUSTSEC-2026-0545, RUSTSEC-2026-0548) are covered by the Swagger UI removal.
 - **Scope of exposure:** "runtime" means code in the shipped server binary;
   "build" means code that runs only while compiling; "dev" means code used only
   by the test suite.
@@ -23,13 +28,15 @@ it reaches Arktos through the AES-GCM/HMAC stack, not through `bip32`.
 |---|---|---|---|---|
 | RUSTSEC-2026-0387 timing variability in constant-time ops | `crypto-bigint` 0.5.5 | `bip32` 0.5 → `k256` 0.13 → `elliptic-curve` 0.13 | runtime: BIP32 child-key arithmetic on secret scalars | **Removed.** BIP32 now uses `bitcoin::bip32` over libsecp256k1 |
 | RUSTSEC-2026-0385 non-constant-time masks / `u128` compares | `ctutils` 0.4.2 | `aes-gcm` 0.11, `ghash`/`polyval`, `hmac` 0.13, `hkdf` 0.13, `sha2` 0.11 | runtime: seed-envelope AES-256-GCM and API-key HMAC | **Fixed:** 0.4.8 (lockfile only) |
-| RUSTSEC-2026-0367, -0368, -0369, -0429 unsafe ZIP extraction | `zip` 3.0.0 | build-dependency of `utoipa-swagger-ui` 9 | build: unpacks the Swagger UI archive downloaded at compile time | **Removed** with the embedded Swagger UI |
+| RUSTSEC-2026-0367, -0368, -0369, -0429, -0545, -0548 unsafe ZIP extraction | `zip` 3.0.0 | build-dependency of `utoipa-swagger-ui` 9 | build: unpacks the Swagger UI archive downloaded at compile time | **Removed** with the embedded Swagger UI |
 | RUSTSEC-2026-0461 unbounded tool-schema cache (server DoS) | `rmcp` 3.5.0 | direct (`transport-streamable-http-server`) | runtime: `/mcp`, limited to holders of a client API key by `api_key_auth` | **Fixed:** 3.9.0 |
 | RUSTSEC-2026-0457 OAuth client SSRF | `rmcp` 3.5.0 | dev-dependency client | dev only; the server does not enable client or auth features | **Fixed:** 3.9.0 |
 | RUSTSEC-2026-0462 unbounded client response buffering | `rmcp` 3.5.0 | dev-dependency client (`transport-streamable-http-client-reqwest`) | dev only | **Fixed:** 3.9.0 |
 | RUSTSEC-2026-0386 `AsyncFd` I/O-safety (unsound) | `tokio` 1.48.0 | direct, and via axum/hyper/rmcp | runtime crate, but Arktos never constructs an `AsyncFd` | **Fixed:** 1.51.6 |
 | RUSTSEC-2026-0486 `xattr` functions (unsound, warning) | `rustix` 1.1.3 | `tempfile` (dev-dependency) | dev only; no xattr calls | **Fixed:** 1.1.6 |
+| RUSTSEC-2026-0592 stack overflow in `Url::origin()` on nested `blob:` URLs | `url` 2.5.7 | `reqwest` 0.13 → `rmcp` (dev client) and `tower-http` | dev/runtime transitive; Arktos does not call `Url::origin()` | **Fixed:** 2.5.9 (lockfile only; `form_urlencoded` 1.2.2 → 1.2.3 comes with it) |
 | RUSTSEC-2026-0441 unmaintained (warning) | `pin-utils` 0.1.0 | `futures-util` (axum, rmcp) | runtime crate, informational | **Open, not failing.** No patched release; needs `futures-util` upstream. `deny.toml` fails unmaintained crates only when they are direct dependencies |
+| RUSTSEC-2026-0543 unmaintained (warning) | `chrono` 0.4.42 | `rmcp`, `schemars` | runtime crate, informational | **Open, not failing.** Transitive. No ignore entry. `deny.toml` fails unmaintained crates only when they are direct dependencies |
 | RUSTSEC-2026-0459 SQLite uninitialized page-cache memory via mismatched `-wal` | `libsqlite3-sys` 0.36.0 (SQLCipher 4.10.0, SQLite 3.50.4) | `rusqlite` 0.38 (`bundled-sqlcipher-vendored-openssl`) | runtime, local: an attacker must place a crafted `-wal` beside `DATABASE_PATH` | **Fixed:** `rusqlite` 0.42 / `libsqlite3-sys` 0.40 (SQLCipher 4.20.0, SQLite 3.54.1), using a vendored `rusqlite_migration` 2.7.0 with a one-line patch. See below |
 
 ## Decisions and rejected alternatives
@@ -100,13 +107,16 @@ the rejection of a legacy `initialize`, and every SEP-2243 header rejection
 longer looks tools up while validating headers. The test
 `routing_headers_are_validated_and_unknown_tools_are_errors` pins this.
 
-### tokio 1.51.6, ctutils 0.4.8, rustix 1.1.6
+### tokio 1.51.6, ctutils 0.4.8, rustix 1.1.6, url 2.5.9
 
 These are lockfile-only patch updates within existing manifest ranges. For
 tokio, 1.51.6 is the closest patched release (the patched ranges are
 `>=1.51.6, <1.52` and `>=1.53.3`). The pinned AES-GCM envelope and API-key HMAC
 known answers (`previously_stored_values_remain_readable` in
-[`src/keys.rs`](../src/keys.rs)) cover the `ctutils` path.
+[`src/keys.rs`](../src/keys.rs)) cover the `ctutils` path. `url` 2.5.9 is the
+release that stops `Url::origin()` from recursing on nested `blob:` URLs
+(RUSTSEC-2026-0592). Nothing in this repository calls `Url::origin()`; the
+crate is reached only through `reqwest`.
 
 ## RUSTSEC-2026-0459 (`libsqlite3-sys`): SQLCipher 4.20.0 / SQLite 3.54.1
 
@@ -280,11 +290,17 @@ None of the open Dependabot PRs should be merged as-is.
 
 ## Branch protection on `main`
 
-As of 2026-11-14, `main` has no classic branch protection. The repository
-ruleset "main" (id 24495277) exists but has enforcement **disabled** and an
-**empty branch condition**, so it applies to no branch. It contains only the
-deletion and non-fast-forward rules. Nothing was changed. Applying protection
-is a repository-admin action for an authorized maintainer.
+Rechecked 2026-12-02. Nothing in this pull request changes repository
+settings.
+
+Classic branch protection on `main` is not enforcing required checks: the
+branch object reports `protected: true` with `protection.enabled: false` and
+an empty required-status-check list. Ruleset "main" (id 24495277) is
+**active**, targets `~DEFAULT_BRANCH`, and was updated 2026-11-14. Its only
+rules are deletion and non-fast-forward, so force-push and branch deletion
+are blocked. It does not require a pull request, a review, or passing CI.
+Applying the rest of the protection below remains a repository-admin action
+for an authorized maintainer.
 
 **Recommended ruleset** (target the default branch, enforcement active):
 
